@@ -24,12 +24,17 @@ words = ["graph", "plot"]
 | `about` | What it is for, in one sentence of at most 200 letters |
 | `git` | The address of the repository, with `https://` |
 | `words` | Other words that somebody may look for. Can be left out |
+| `[withdrawn]` | Versions that nobody should choose any more, each with the reason: `"2.0.1" = "loses data"`. Can be left out |
+
+Beside it, `packages/charts.license` can have the [short name](https://spdx.org/licenses/) of its license, such as `MIT` or `MIT OR Apache-2.0`, and nothing else. The site shows it. It has a file of its own because older versions of `mosaic` skip that, but refuse a package with a key that they don't know.
 
 One pull request for each package, please. To change or remove your entry, open another one.
 
 ## What is looked at
 
-A program checks each proposal: the file has the form above, no other package has the address, the repository has a tag with a version, and the `mosaic.toml` of the newest version has the same name.
+A program checks each proposal: the file has the form above, no other package has the address, the repository has a tag with a version, and the `mosaic.toml` of the newest version has the same name and the version of the tag. So change `version` before you write the tag. If they differ, repair it in a new commit and give that the next tag.
+
+Two names must not look alike: without `_`, and with `0` as `o` and `1` as `l`, they have to be different. `co_lors` and `c0lors` can't be there beside `colors`.
 
 Then somebody reads it:
 

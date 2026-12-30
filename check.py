@@ -14,9 +14,13 @@ import tomllib
 from pathlib import Path
 
 PACKAGES = Path(__file__).resolve().parent / "packages"
-KEYS = {"about", "git", "words"}
+KEYS = {"about", "git", "words", "withdrawn"}
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 ADDRESS = re.compile(r"https://[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]+)?(/[A-Za-z0-9._~-]+)+/?")
+# A short name of SPDX, such as `MIT` or `MIT OR Apache-2.0`.
+LICENSE = re.compile(r"(?! )[A-Za-z0-9 .+()-]{1,60}(?<! )")
+# Names of devices on Windows, which can't be folders there.
+DEVICE = re.compile(r"con|prn|aux|nul|com[1-9]|lpt[1-9]")
 # `v2.1.0`, and also `2.1` and `v2`, as Mosaic reads them.
 VERSION = re.compile(r"v?(\d{1,9})(?:\.(\d{1,9}))?(?:\.(\d{1,9}))?")
 MOST_BYTES = 16 * 1024
@@ -32,6 +36,8 @@ def read(place):
     """The entry in a file."""
     if not NAME.fullmatch(place.stem):
         raise Wrong("a name has lower-case letters, digits and `_`, and starts with a letter")
+    if DEVICE.fullmatch(place.stem):
+        raise Wrong("the name is the one of a device on Windows")
     if place.is_symlink() or not place.is_file() or place.stat().st_size > MOST_BYTES:
         raise Wrong(f"it isn't a file of at most {MOST_BYTES // 1024} kB")
     try:
@@ -54,7 +60,27 @@ def read(place):
     words = entry.get("words", [])
     if not isinstance(words, list) or not all(isinstance(word, str) for word in words):
         raise Wrong("`words` is a list of texts")
+    withdrawn = entry.get("withdrawn", {})
+    if not isinstance(withdrawn, dict) or not all(
+        VERSION.fullmatch(version) and isinstance(why, str) and 1 <= len(why.strip()) <= LONGEST_ABOUT and why.isprintable()
+        for version, why in withdrawn.items()
+    ):
+        raise Wrong('`withdrawn` has a reason for each version: `"2.0.1" = "loses data"`')
     return entry
+
+
+def read_license(place):
+    """The license of a package, which stands beside it. Older versions of `mosaic` refuse a key that they don't know, and skip this file."""
+    if not place.with_suffix(".toml").exists():
+        raise Wrong(f"there is no `{place.stem}.toml` that it belongs to")
+    if place.is_symlink() or not place.is_file() or place.stat().st_size > MOST_BYTES or not LICENSE.fullmatch(text := place.read_text(encoding="utf-8", errors="replace").strip()):
+        raise Wrong("it has a short name such as `MIT` or `MIT OR Apache-2.0`, and nothing else")
+    return text
+
+
+def looks(name):
+    """What names have in common that people take for one another."""
+    return name.replace("_", "").replace("0", "o").replace("1", "l")
 
 
 def same(address):
@@ -105,21 +131,29 @@ def visit(name, address):
         raise Wrong(f"the `mosaic.toml` of `{tag}` can't be read: {error}") from None
     if package.get("name") != name:
         raise Wrong(f"the package is called `{package.get('name')}` in the `mosaic.toml` of `{tag}`")
+    version = VERSION.fullmatch(str(package.get("version")))
+    if not version or tuple(int(part or 0) for part in version.groups()) != max(versions):
+        raise Wrong(f"the `mosaic.toml` of `{tag}` has the version `{package.get('version')}`. Repair it, and give it the next tag")
 
 
 def main(wanted):
     wanted = {Path(place).resolve() for place in wanted}
-    mistakes, count, addresses = 0, 0, {}
+    mistakes, count, addresses, names = 0, 0, {}, {}
     for place in sorted(PACKAGES.iterdir()):
         if place.name == ".gitkeep":
             continue
         count += 1
         try:
+            if place.suffix == ".license":
+                read_license(place)
+                continue
             if place.suffix != ".toml":
-                raise Wrong("only files such as `charts.toml` belong here")
+                raise Wrong("only files such as `charts.toml` and `charts.license` belong here")
             address = read(place)["git"]
             if addresses.setdefault(same(address), place.name) != place.name:
                 raise Wrong(f"`{addresses[same(address)]}` has the same address")
+            if names.setdefault(looks(place.stem), place.name) != place.name:
+                raise Wrong(f"people take its name for the one of `{names[looks(place.stem)]}`")
             if place in wanted:
                 visit(place.stem, address)
         except Wrong as why:
