@@ -2,7 +2,7 @@
 
 The list in which [`mosaic search`](https://github.com/jay3332/mosaic/blob/main/docs/design/tools.md) looks, and where `mosaic add charts` finds an address for the name `charts`. Each package has a small file in [`packages/`](packages). Its code stays in its own repository.
 
-The list is new and empty. Mosaic itself is being built in the open and has no release yet.
+The list is new and short. Mosaic itself is being built in the open, and its first release is 0.1.0.
 
 A package works without being in the list: `mosaic add github.com/ana/charts` takes any repository.
 

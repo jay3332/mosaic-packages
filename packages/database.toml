@@ -1,0 +1,3 @@
+about = "Tables in a file, with SQLite: questions are SQL, and rows are structs"
+git = "https://github.com/jay3332/mosaic-database"
+words = ["sqlite", "sql", "storage", "table", "query"]
